@@ -1,0 +1,72 @@
+name: Bug Report
+description: Report a crash, HUD trigger issue, overlay bug, or mod compatibility problem.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! Please fill in the fields below so we can diagnose it quickly.
+        If `EnableLog=1` is active in `Bin32\scripts\DynamicHUD.ini`, attaching `Bin32\scripts\DynamicHUD.log` helps tremendously.
+
+  - type: dropdown
+    id: game_version
+    attributes:
+      label: Game Version & Storefront
+      description: Which version of Resident Evil 4 are you running?
+      options:
+        - Resident Evil 4 Ultimate HD Edition v1.1.0 (Steam)
+        - Resident Evil 4 UHD v1.1.0 + 4GB Patch / LAA
+        - Other / Unsure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os_platform
+    attributes:
+      label: Operating System / Platform
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows 7 / 8 / 8.1
+        - Linux / Steam Deck (Proton + DXVK)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: other_mods
+    attributes:
+      label: Other Mods / Loaders Installed
+      description: Select everything currently installed alongside Dynamic HUD.
+      options:
+        - label: Standalone only (our winmm.dll + scripts\DynamicHUD.asi)
+        - label: re4_tweaks (dinput8.dll)
+        - label: ReShade
+        - label: DXVK (custom d3d9.dll)
+        - label: RE4 HD Project / Texture Packs
+        - label: Ultimate ASI Loader (custom proxy name such as xinput1_3.dll / X3DAudio1_7.dll)
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug & Reproduction Steps
+      description: What happened, what did you expect, and how can it be reproduced?
+      placeholder: |
+        1. Entered room / triggered enemy aggro / pressed F9...
+        2. Observed HUD behavior or crash...
+    validations:
+      required: true
+
+  - type: textarea
+    id: config_ini
+    attributes:
+      label: Contents of DynamicHUD.ini (Optional)
+      description: Paste your Bin32\scripts\DynamicHUD.ini contents.
+      render: ini
+
+  - type: textarea
+    id: log_output
+    attributes:
+      label: Contents of DynamicHUD.log (Highly Recommended)
+      description: Paste or drag-and-drop Bin32\scripts\DynamicHUD.log if available.
+      render: text

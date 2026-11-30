@@ -1,0 +1,31 @@
+# Build artifacts and temporary object files
+build/
+*.o
+*.obj
+*.pdb
+*.exp
+*.lib
+*.asi
+*.dll
+*.exe
+
+# Local development backups and editor/IDE files
+backup_*/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.log
+DynamicHUD.log
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Internal publishing guides & draft notes (kept locally only)
+docs/GITHUB_PUBLISHING_GUIDE.md
+docs/NEXUS_MODS_PUBLISHING_GUIDE.md
+docs/NEXUS_MODS_DESCRIPTION.bbcode
+docs/MEDIA_PRODUCTION_GUIDE.md
