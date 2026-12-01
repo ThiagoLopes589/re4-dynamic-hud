@@ -10,9 +10,7 @@
 [![English](https://img.shields.io/badge/lang-English-blue?style=for-the-badge)](README.md)
 [![Português (Brasil)](https://img.shields.io/badge/lang-Portugu%C3%AAs%20(BR)-green?style=for-the-badge)](README.pt-BR.md)
 [![YouTube Showcase](https://img.shields.io/badge/YouTube-4K60%20Showcase-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=12MZDJBxhgI)
-<!-- Descomente após publicar sua página no Nexus Mods:
-[![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Resident%20Evil%204-da8e35?style=for-the-badge&logo=nexusmods)](https://www.nexusmods.com/residentevil4/mods/YOUR_MOD_ID)
--->
+[![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Resident%20Evil%204-da8e35?style=for-the-badge&logo=nexusmods)](https://www.nexusmods.com/residentevil4/mods/1017)
 
 ![Versão do Jogo](https://img.shields.io/badge/RE4%20UHD-v1.1.0%20(Steam)-darkred?style=flat-square)
 ![Arquitetura](https://img.shields.io/badge/Arch-x86%20Native%20ASI-lightgrey?style=flat-square)
