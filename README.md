@@ -25,7 +25,7 @@
 [OLED & Immersion](#why-use-dynamic-hud) •
 [Examples](#when-does-the-hud-appear-vs-stay-hidden) •
 [Showcase](#visual-showcase) •
-[Presets](#ways-to-use--presets) •
+[Recommended Settings](#recommended-settings) •
 [Installation](#installation) •
 [Compatibility](#compatibility--troubleshooting) •
 [Overlay & INI](#in-game-overlay-f9--configuration) •
@@ -84,40 +84,22 @@
 
 ## Why Use Dynamic HUD?
 
-### 1. 🛡️ Essential Protection for OLED / QD-OLED / WOLED Displays (Burn-In Prevention)
-Modern OLED gaming monitors and TVs offer incredible contrast for dark survival horror games like RE4, **but fixed HUD pixels are the #1 cause of cumulative uneven wear and image retention**.
-
-- **Why vanilla RE4 HUD is high-risk for OLEDs:** The bottom-right circle stays locked in the exact same pixels for 15–30+ hours — featuring a bright neon green/yellow/red health ring, a glowing cyan/blue pulsing center orb, and crisp high-luminance white ammo digits.
-- **How Dynamic HUD protects your panel:**
-  - During backtracking, puzzle solving, looting crates, and atmospheric walks (~70–85% of a playthrough), **HUD pixel uptime drops to 0%**.
-  - Smooth fade transitions avoid harsh on/off flashes.
-  - Want **zero static pixels at all times** (even on critical HP)? Just uncheck `Always On on Critical Health` in the <kbd>F9</kbd> menu so even low-HP warnings fade away smoothly outside combat.
-
-### 2. 🎥 Cinematic Survival Horror Immersion (For Every Monitor)
-Even on IPS, VA, or TN monitors, removing permanent HUD clutter transforms the atmosphere of Resident Evil 4:
-
-- **Modern RE4 Remake Feel:** No permanent arcades/numbers glued to the corner while exploring the rainy Village, eerie Castle halls, or dark Island labs.
-- **Smart Situational Awareness:** Unlike toggling HUD off completely via shader mods (which breaks reload tracking, HP awareness, or interaction prompts), Dynamic HUD knows *when* you need information and restores it cleanly in milliseconds.
-- **Better Recordings & Screenshots:** Capture cinematic gameplay without missing vital combat feedback.
-
-### 3. 🛡️ Built for Stability, Zero Dependencies & 100% Save Safety
-- **Truly Standalone:** Requires **no external ASI loaders, trainers, script runtimes, or other mods** — statically compiled (`-static`) with only standard Windows system/UCRT imports.
-- **Crash-Safe Memory Engineering:** Uses dynamic AoB pattern scanning (`VirtualQuery`-coalesced page checks, compatible with or without the **4GB Patch / LAA**) and bounds-checked memory validation before every engine pointer read — never touches game archives or `.sav` files.
-- **100% Save-Safe & Non-Destructive:** Uninstalling takes 5 seconds (delete 3 files) and leaves zero trace on your installation or save files.
+- **🛡️ OLED / QD-OLED / WOLED Burn-In Protection:** Drops static bottom-right HUD uptime to **0%** during exploration, puzzles, and looting (~70–85% of a playthrough) with smooth linear fades — or uncheck `Always On on Critical Health` in <kbd>F9</kbd> for zero static pixels even at low HP.
+- **🎥 Survival Horror Immersion:** Clean, RE4 Remake-style atmosphere on any monitor (OLED, IPS, VA, TN) without losing reload tracking, HP feedback, or interaction prompts (`Open`, `Pick up`, `Examine`, `Kick`).
+- **⚙️ Standalone, Crash-Safe & Save-Safe:** Zero external dependencies (`-static` build), dynamic AoB scanning with `VirtualQuery` pointer validation (compatible with or without **4GB Patch / LAA**), and zero edits to game archives or `.sav` files — uninstall in 5 seconds by deleting 3 files.
 
 ---
 
 ## When Does the HUD Appear vs. Stay Hidden?
 
-You never play "blind" — you simply see the HUD **only when combat or status changes actually matter**:
+You never play "blind" — the HUD simply stays hidden until combat or status changes actually matter:
 
 | 👁️ HUD Appears / Stays Visible (`Fade In`) | 🌫️ HUD Fades Out / Stays Hidden (`Fade Out`) |
 | :--- | :--- |
-| **Aiming, firing, or reloading** any firearm, bowgun, or boat harpoon *(including `re4_tweaks` Reload Without Aiming)* | **Calm exploration, walking, and backtracking** through empty rooms, Village paths, Castle halls, or Island corridors |
-| **Enemies spot Leon & enter Aggro** — Ganados, Zealots, Soldiers, Garradors, Verdugo, Novistadors, Regenerators, awakened Dogs, Bosses | **Ambient wildlife nearby** — crows, chickens, cows, fish, bats, snakes, and the Merchant never trigger false wakeups |
-| **Switching weapons or changing ammo count** (shooting, loading shells, picking up ammo auto-loading) | **Smashing crates & barrels with the knife** — Smart Knife Suppression ignores quick-knife / slash swings unless you aim a gun |
-| **Taking damage, healing, or red Critical HP** *(permanent hold optional via `Always On Critical`)* | **Solving puzzles, opening doors, and reading prompts** — `Open`, `Pick up`, `Examine`, and `Kick` stay 100% readable |
-| **Ashley events & Danger states** — HP changes, issuing *Wait / Follow Me*, red `DANGER` carried-away icon, or **yellow blocked / wait-to-catch icon** on ladders & ledges *(until Leon catches her)* | **Ashley safe idle states** — normal flat-ground *Wait* fades out after your delay, and hiding safely inside a dumpster never locks the HUD open |
+| **Aiming, firing, reloading, or closing the Attaché Case** *(including bowgun, boat harpoon, and `re4_tweaks` Reload Without Aiming)* | **Calm exploration & knife crate smashing** — walking, backtracking, and smashing crates/barrels via Smart Knife Suppression *(aiming cancels immediately)* |
+| **Enemies spot Leon & enter Aggro** — Ganados, Zealots, Soldiers, Garradors, Verdugo, Novistadors, Regenerators, awakened Dogs, Bosses | **Ambient wildlife & Merchant** — crows, chickens, cows, fish, bats, snakes, and the Merchant never trigger false wakeups |
+| **Taking damage, healing, or red Critical HP** *(permanent hold optional via `Always On Critical`)* | **Puzzles, doors & prompts** — `Open`, `Pick up`, `Examine`, and `Kick` prompts stay 100% readable |
+| **Ashley events & Danger states** — HP changes, *Wait / Follow Me*, red `DANGER` carried-away icon, or **yellow blocked / wait-to-catch icon** on ladders & ledges *(until caught)* | **Ashley safe idle states** — normal flat-ground *Wait* fades out after your delay, and dumpster hiding never locks the HUD open |
 
 ---
 
@@ -126,12 +108,11 @@ You never play "blind" — you simply see the HUD **only when combat or status c
 Dynamic HUD reads the engine's native game state synchronously inside `IDSystem::move` — meaning **zero flickering**, **zero polling race conditions**, and **frame-accurate linear fading**.
 
 <details open>
-<summary><b>Click to explore all 9 automatic HUD triggers & engine features</b></summary>
+<summary><b>Click to explore all 8 automatic HUD triggers & engine features</b></summary>
 
 | Trigger / Feature | How It Works |
 | :--- | :--- |
-| **🎯 Aiming, Firing & Reloading** | Shows HUD immediately when aiming (`Kamae`), firing, aiming boat harpoons, or reloading (including `re4_tweaks` *Reload Without Aiming* and automatic reloads). |
-| **🔢 Ammo & Weapon Switching** | Any change in current weapon or magazine bullet count wakes the HUD and resets the hide timer. |
+| **🎯 Aiming, Firing, Reloading & Attaché Case** | Shows HUD immediately when aiming (`Kamae`), firing, aiming boat harpoons, reloading (including `re4_tweaks` *Reload Without Aiming* and automatic reloads), or closing the Attaché Case. |
 | **🚨 Enemy Aggro Detection** *(Toggleable)* | RE4 Remake-style alert detector (`cEmMgr`): wakes the HUD whenever Ganados, Zealots, Soldiers, Garradors, Verdugo, Novistadors, Regenerators, Iron Maidens, awakened Dogs/Colmillos, Plagas, Spiders, Armaduras, or Bosses actively engage Leon — while **ignoring crows, chickens, cows, fish, bats, snakes, and the Merchant**. |
 | **🩸 Damage, Healing & Critical HP** | Any player HP change triggers the HUD. With `Always On on Critical Health` enabled, the HUD stays permanently visible while HP is in the red critical zone (otherwise it only appears briefly on hit/heal and hides again!). |
 | **👧 Ashley Status & Commands** | Wakes HUD if Ashley takes damage/heals, when issuing **Wait / Follow Me**, while hiding, or stays visible during danger states (red carried-away icon or yellow blocked/wait-to-catch icon). |
@@ -144,17 +125,14 @@ Dynamic HUD reads the engine's native game state synchronously inside `IDSystem:
 
 ---
 
-## Ways to Use & Presets
+## Recommended Settings
 
-Press <kbd>F9</kbd> anytime in-game to customize behavior live, test immediately, and click **Save Settings**.
+Press <kbd>F9</kbd> anytime in-game to customize behavior live, test immediately, and click **Save Settings** *(there are no built-in preset buttons — below are two suggested manual setups)*:
 
-| Playstyle Preset | Enable | Always On Critical | Enemy Aggro | Hide Delay | Fade In / Out | Best For |
+| Suggested Setup | Enable | Always On Critical | Enemy Aggro | Hide Delay | Fade In / Out | Best For |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **RE4 Remake Balanced *(Default)*** | ✅ | ✅ | ✅ | `2.0–3.5 s` | `0.15 s` / `0.40 s` | Everyday playthroughs combining modern QoL with classic HUD safety. |
-| **OLED Zero Burn-In** | ✅ | ❌ | ✅ | `1.5 s` | `0.15 s` / `0.30 s` | OLED/QD-OLED owners who want zero locked pixels even if staying in yellow/red HP between fights. |
-| **Hardcore Survival Horror** | ✅ | ❌ | ❌ | `1.0–1.5 s` | `0.20 s` / `0.50 s` | Pure tension — no enemy alert spoiler; HUD only flashes briefly when you aim, reload, or take damage. |
-| **Mercenaries / Action** | ✅ | ✅ | ✅ | `5.0–8.0 s` | `0.10 s` / `0.30 s` | Keeps info up longer between waves while still clearing the screen in quiet moments. |
-| **Vanilla Mode (Instant Bypass)** | ❌ | — | — | — | — | Instantly restores 100% vanilla always-on HUD without uninstalling any files. |
+| **RE4 Remake Balanced *(Default)*** | ✅ | ✅ | ✅ | `3.5 s` | `0.20 s` / `0.50 s` | Everyday playthroughs combining modern QoL with classic critical-HP safety. |
+| **Hardcore Survival Horror *(No Aggro Hints)*** | ✅ | ❌ | ❌ | `1.0–1.5 s` | `0.20 s` / `0.50 s` | Pure tension — no enemy alert spoiler; HUD only appears briefly when aiming, reloading, closing the Attaché Case, or taking damage. |
 
 > [!TIP]
 > **Using a Controller / Living Room Couch Setup?**  

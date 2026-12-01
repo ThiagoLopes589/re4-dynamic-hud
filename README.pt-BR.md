@@ -25,7 +25,7 @@
 [OLED e Imersão](#por-que-usar-o-dynamic-hud) •
 [Exemplos](#quando-o-hud-aparece-vs-quando-some) •
 [Demonstração](#demonstração-visual) •
-[Perfis de Uso](#maneiras-de-usar-e-perfis-recomendados) •
+[Configurações Recomendadas](#configurações-recomendadas) •
 [Instalação](#instalação) •
 [Compatibilidade](#compatibilidade-e-solução-de-problemas) •
 [Overlay e INI](#menu-in-game-f9-e-configuração) •
@@ -84,39 +84,21 @@ O **RE4 UHD — Dynamic HUD** oculta automaticamente a barra de vida e munição
 
 ## Por que usar o Dynamic HUD?
 
-### 1. 🛡️ Proteção essencial para monitores e TVs OLED / QD-OLED / WOLED (Anti Burn-In)
-Telas OLED entregam o preto perfeito e contraste absurdo que Resident Evil 4 merece — **mas elementos de interface estáticos e saturados são o maior fator de desgaste desigual de subpixels e burn-in**.
-
-- **Por que o HUD original do RE4 é um risco para OLEDs:** o conjunto circular no canto inferior direito fica travado exatamente nos mesmos pixels por 15 a 30+ horas de campanha, combinando cores de alta intensidade (arco verde/amarelo/vermelho, núcleo azul/ciano pulsante e dígitos brancos de munição).
-- **Como o Dynamic HUD protege o seu painel:**
-  - Durante exploração, backtracking, puzzles e coleta de itens (~70–85% do jogo), o tempo de exibição desses pixels estáticos cai para **0%**.
-  - As transições em fade linear evitam choques bruscos de brilho.
-  - Quer **zero pixels estáticos em qualquer circunstância** (mesmo com vida baixa)? Desmarque `Always On on Critical Health` no menu <kbd>F9</kbd> para que até o alerta vermelho desapareça suavemente fora de combate.
-
-### 2. 🎥 Imersão Cinematográfica de Survival Horror (Para qualquer monitor)
-Mesmo em monitores IPS, VA ou TN, remover o HUD permanente transforma completamente a experiência visual do jogo:
-
-- **Sensação moderna de RE4 Remake:** caminhe pela Vila chuvosa, pelos salões do Castelo e pelos laboratórios escuros da Ilha sem um painel fixo no canto.
-- **Informação na hora exata:** ao contrário de mods que desligam o HUD na marra via shader (escondendo avisos de porta/itens ou dificultando controlar munição), o Dynamic HUD entende o contexto do motor do jogo e só aparece quando importa.
-- **Melhor para gravações, capturas e gameplays:** visual limpo sem sacrificar leitura tática na hora do tiroteio.
-
-### 3. 🛡️ Feito para Estabilidade, Zero Dependências e 100% Seguro para Saves
-- **Realmente Standalone:** não exige **nenhum ASI Loader externo, trainer, runtime extra ou outro mod** — compilado estaticamente (`-static`) dependendo apenas de DLLs padrão do Windows/UCRT.
-- **Engenharia Anti-Crash:** usa *pattern scanner* AoB dinâmico (compatível com ou sem **Patch 4GB / LAA**) e validação de memória (`VirtualQuery`) antes de ler qualquer ponteiro da engine, sem jamais modificar arquivos originais do jogo ou `.sav`.
-- **100% Save-Safe:** se quiser remover depois, basta apagar 3 arquivos em 5 segundos — zero risco de corromper saves ou o `bio4.exe`.
+- **🛡️ Proteção Anti Burn-In (OLED / QD-OLED / WOLED):** Zera o tempo de exibição do HUD estático no canto inferior direito durante exploração, puzzles e coleta (~70–85% da campanha) com fade linear suave — ou desmarque `Always On on Critical Health` no menu <kbd>F9</kbd> para zero pixels fixos mesmo em vida crítica.
+- **🎥 Imersão de Survival Horror:** Clima limpo estilo RE4 Remake em qualquer monitor (OLED, IPS, VA, TN) sem perder controle de munição, vida ou avisos de tela (`Open`, `Pick up`, `Examine`, `Kick`).
+- **⚙️ Standalone, Anti-Crash e 100% Save-Safe:** Zero dependências externas (compilado com `-static`), *pattern scanner* AoB com validação `VirtualQuery` (compatível com ou sem **Patch 4GB / LAA**) e zero alteração nos arquivos do jogo ou `.sav` — desinstala em 5 segundos apagando 3 arquivos.
 
 ---
 
 ## Quando o HUD Aparece vs. Quando Some?
 
-Você **nunca** joga "no escuro" sem saber sua vida ou munição — o HUD simplesmente surge na hora certa:
+Você **nunca** joga "no escuro" — o HUD simplesmente aparece quando o combate ou seu status realmente importam:
 
 | 👁️ HUD Aparece / Fica Visível (`Fade In`) | 🌫️ HUD Desaparece / Fica Oculto (`Fade Out`) |
 | :--- | :--- |
-| **Mirar, atirar ou recarregar** qualquer arma ou arpão do barco *(inclusive com Reload Without Aiming do `re4_tweaks`)* | **Exploração calma e backtracking** em salas limpas, caminhos da Vila, corredores do Castelo ou laboratórios |
+| **Mirar, atirar, recarregar ou fechar a Maleta** *(incluindo arpão do barco e Reload Without Aiming do `re4_tweaks`)* | **Exploração calma e quebra de caixas com a faca** — caminhar, fazer backtracking e quebrar caixas/barris via Supressão Inteligente de Facadas *(mirar arma cancela na hora)* |
 | **Inimigos em Aggro contra o Leon** — Ganados, Zealots, Soldados, Garradors, Verdugo, Novistadors, Regenerators, Colmillos acordados e Chefes | **Animais pacíficos e Mercador** — corvos, galinhas, vacas, peixes, morcegos, cobras e o Mercador são ignorados |
-| **Trocar de arma ou alterar a contagem de munição** no pente | **Quebrar caixas e barris com a faca** — a Supressão Inteligente de Facadas evita acordar o HUD à toa *(mirar arma de fogo cancela na hora)* |
-| **Levar dano, usar erva/spray ou estar em Vida Crítica** *(fixação contínua opcional via `Always On Critical`)* | **Puzzles, coleta e interação** — os avisos `Open`, `Pick up`, `Examine` e `Kick` continuam aparecendo perfeitamente na tela |
+| **Levar dano, usar erva/spray ou estar em Vida Crítica** *(fixação contínua opcional via `Always On Critical`)* | **Puzzles, portas e avisos de interação** — `Open`, `Pick up`, `Examine` e `Kick` continuam 100% legíveis |
 | **Eventos e Perigo da Ashley** — mudança de vida, comandos *Wait / Follow Me*, ícone vermelho `DANGER` (capturada) ou **ícone amarelo de bloqueio / espera na escada** *(até o Leon pegá-la no colo)* | **Ashley segura após o comando** — *Wait* normal no chão volta a ocultar após o delay e esconder na caçamba não trava o HUD aceso |
 
 ---
@@ -126,12 +108,11 @@ Você **nunca** joga "no escuro" sem saber sua vida ou munição — o HUD simpl
 O mod lê o estado real da engine sincronizado dentro de `IDSystem::move` — garantindo **zero flickering**, **zero conflito de threads** e **fade perfeitamente linear** em todos os elementos (inclusive na esfera azul central pulsante).
 
 <details open>
-<summary><b>Clique para ver todos os 9 gatilhos automáticos e recursos técnicos</b></summary>
+<summary><b>Clique para ver todos os 8 gatilhos automáticos e recursos técnicos</b></summary>
 
 | Gatilho / Recurso | Como Funciona |
 | :--- | :--- |
-| **🎯 Mira, Disparo e Recarga** | Mostra o HUD na hora ao mirar (`Kamae`), atirar, mirar arpão do barco ou recarregar (compatível inclusive com *Reload Without Aiming* do `re4_tweaks` e recarga automática). |
-| **🔢 Troca de Arma e Munição** | Qualquer alteração no carregador ou troca de arma desperta o HUD e reinicia o tempo de permanência. |
+| **🎯 Mira, Disparo, Recarga e Maleta** | Mostra o HUD na hora ao mirar (`Kamae`), atirar, mirar arpão do barco, recarregar (inclusive com *Reload Without Aiming* do `re4_tweaks` e recarga automática) ou fechar a maleta. |
 | **🚨 Detecção de Aggro (`Show HUD on Enemy Aggro`)** | Detector estilo RE4 Remake (`cEmMgr`): acorda o HUD quando Ganados, Zealots, Soldados, Garradors, Verdugo, Novistadors, Regenerators, Iron Maidens, Colmillos (cachorros acordados), Plagas, Aranhas, Armaduras ou Chefes estão em combate contra o Leon — **ignorando corvos, galinhas, vacas, peixes, morcegos, cobras e o Mercador**. |
 | **🩸 Dano, Cura e Vida Crítica** | Qualquer mudança no HP do jogador desperta o HUD. Com `Always On on Critical Health` ligado, o HUD fica fixo enquanto o HP está no vermelho crítico (se desligado, aparece rapidamente no dano/cura e torna a esconder). |
 | **👧 Eventos e Comandos da Ashley** | Mostra o HUD quando a Ashley toma dano/cura, ao usar **Wait / Follow Me** ou se esconder, e mantém visível em estados de perigo (ícone vermelho de captura/DANGER ou ícone amarelo de bloqueio/espera para pular no colo). |
@@ -144,17 +125,14 @@ O mod lê o estado real da engine sincronizado dentro de `IDSystem::move` — ga
 
 ---
 
-## Maneiras de Usar e Perfis Recomendados
+## Configurações Recomendadas
 
-Aperte <kbd>F9</kbd> a qualquer momento dentro do jogo para testar ao vivo (com o jogo pausado com segurança) e clique em **Save Settings**.
+Aperte <kbd>F9</kbd> a qualquer momento dentro do jogo para testar ao vivo (com o jogo pausado com segurança) e clique em **Save Settings** *(o mod não possui botões de preset prontos — abaixo estão duas sugestões de configuração manual)*:
 
-| Perfil de Uso | Enable | Always On Critical | Enemy Aggro | Hide Delay | Fade In / Out | Indicado Para |
+| Sugestão de Configuração | Enable | Always On Critical | Enemy Aggro | Hide Delay | Fade In / Out | Indicado Para |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **RE4 Remake Balanceado *(Padrão)*** | ✅ | ✅ | ✅ | `2.0–3.5 s` | `0.15 s` / `0.40 s` | Campanha padrão unindo modernidade e segurança clássica de vida crítica. |
-| **OLED Proteção Máxima (Zero Pixels Fixos)** | ✅ | ❌ | ✅ | `1.5 s` | `0.15 s` / `0.30 s` | Donos de OLED/QD-OLED que não querem o HUD travado na tela nem em vida amarela/vermelha fora de combate. |
-| **Hardcore Survival Horror** | ✅ | ❌ | ❌ | `1.0–1.5 s` | `0.20 s` / `0.50 s` | Tensão pura sem alerta de Aggro: o HUD só aparece rapidamente ao mirar, recarregar ou levar golpe. |
-| **Mercenaries / Ação Rápida** | ✅ | ✅ | ✅ | `5.0–8.0 s` | `0.10 s` / `0.30 s` | Mantém o HUD visível por mais tempo entre hordas, limpando só nas pausas. |
-| **Modo Original (Desligar na Hora)** | ❌ | — | — | — | — | Restaura o HUD original 100% visível instantaneamente sem precisar remover arquivos. |
+| **RE4 Remake Balanced *(Padrão)*** | ✅ | ✅ | ✅ | `3.5 s` | `0.20 s` / `0.50 s` | Campanha padrão unindo modernidade e segurança clássica de vida crítica. |
+| **Hardcore Survival Horror *(No Aggro Hints)*** | ✅ | ❌ | ❌ | `1.0–1.5 s` | `0.20 s` / `0.50 s` | Tensão pura sem alerta de Aggro: o HUD só aparece rapidamente ao mirar, recarregar, fechar a maleta ou levar dano. |
 
 > [!TIP]
 > **Joga no Controle (Xbox / DualSense / Sofá)?**  
