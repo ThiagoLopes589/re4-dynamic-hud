@@ -4,6 +4,13 @@ All notable changes to **RE4 UHD — Dynamic HUD** will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-05
+
+### Fixed
+- **Cutscene & Scripted Event HUD Stuck Visible (Separate Ways Church RGB Light Puzzle & Similar Events):** Fixed an issue where, if the HUD had already faded out before a scripted puzzle or cutscene began (such as solving the red/green/blue Los Illuminados light puzzle in Separate Ways' Church), leaving gameplay caused `ForceRestoreHudNow()` to unconditionally clear RE4's native hide flags (`IDSystem::m_disp_off_2C`), overwriting the engine's one-shot hide request and leaving the HUD stuck visible for the entire cutscene.
+- **Engine Hide-State Ownership Tracking (`IDSystem::disp` & `IDSystem::clear`):** Added dynamic AoB MinHook hooks on `IDSystem::disp` and `IDSystem::clear` to track which HUD classes (`IDC_LIFE_METER`, `IDC_BLLT_ICON`, `IDC_LASER_GAUGE`) `bio4.exe` itself has hidden (`g_gameDispOffMask`), composing final visibility via logical OR (`modWantsHidden || gameWantsHidden`). Hardened `ForceRestoreHudNow` and `inGameplay` (`!gameHidHud`) so RE4's own hide calls are always respected while Inventory, Scopes, gameplay wakeup, and the `F9` master toggle continue restoring cleanly.
+- **Diagnostic Logging:** Added `gdo=<mask>` (game `disp_off` mask) to `[DynamicHUD][diag]` lines in `DynamicHUD.log`.
+
 ## [1.0.1] - 2026-12-02
 
 ### Changed

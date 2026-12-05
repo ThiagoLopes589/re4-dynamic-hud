@@ -293,10 +293,11 @@ Esta seção documenta em detalhes como o **RE4 UHD — Dynamic HUD** funciona p
 ```text
 MainLoop do bio4.exe
   ├── LifeMeter::setLife()          -> Atualiza ícones de status da Ashley (bits de visibilidade markNo 0x1A..0x1E)
+  ├── [HOOK] IDSystem::disp()/clear()-> Rastreia o estado oculto do próprio bio4.exe (g_gameDispOffMask) para cutscenes/eventos
   ├── [HOOK] Pré-IDSystem::move()   -> Restaura col_A_100 nativo para as curvas Hermite da engine rodarem limpas
   ├── [ORIG] IDSystem::move()       -> Engine calcula animações pulsantes e hierarquia pai/filho de opacidade
   ├── [HOOK] StepDynamicHUD()       -> Avalia inputs, Aggro em cEmMgr, ícones da Ashley e máquina de estados de fade,
-  │                                    escalando col_A_100 pós-move (e ligando m_disp_off apenas em alpha == 0)
+  │                                    escalando col_A_100 pós-move (SyncTargetDispOff combina mod OR jogo)
   ├── IDSystem::draw()              -> Desenha o HUD suavemente sem popping ou flickering
   └── [HOOK] IDirect3DDevice9::EndScene()
         ├── Renderiza o overlay Dear ImGui F9 (escala DPI 720p–5K DSR) quando aberto
@@ -306,12 +307,13 @@ MainLoop do bio4.exe
 <details open>
 <summary><b>Clique para expandir os detalhes técnicos e como chegamos neste resultado</b></summary>
 
-### 1. Como Resolvemos o *Popping* da Esfera Azul de Munição (Hook Síncrono Pós-`IDSystem::move`)
+### 1. *Popping* da Esfera Azul de Munição e Posse em Cutscenes (`IDSystem::move` / `disp` / `clear`)
 Nos protótipos iniciais (baseados em thread de *polling*), escrever `IDUnit::col_A_100` fora de sincronia brigava com o avaliador interno de curvas Hermite do jogo (`IDUnit::pAlphaCurve_13C`) e com a herança pai/filho de transparência — fazendo a esfera azul/ciano pulsante atrás da munição dar pequenos saltos ("popping") de opacidade no final do *fade-out*.
-- **Solução adotada:** Interceptamos `IDSystem::move` de forma síncrona via MinHook (`__fastcall`). Imediatamente antes de chamar `oIDSystemMove`, restauramos o `col_A_100` nativo salvo de cada unidade de `IDC_LIFE_METER` (`0x21`), `IDC_BLLT_ICON` (`0x32`) e `IDC_LASER_GAUGE` (`0x34`). A engine calcula todas as curvas nativas intactas e, logo após `oIDSystemMove` retornar (antes de `IDSystem::draw`), aplicamos o multiplicador linear `fadeAlpha` (`0.0..1.0`), só acionando `m_disp_off_2C` ao atingir `0.0`.
+- **Escala Síncrona (`IDSystem::move`):** Interceptamos `IDSystem::move` de forma síncrona via MinHook (`__fastcall`). Imediatamente antes de chamar `oIDSystemMove`, restauramos o `col_A_100` nativo salvo de cada unidade de `IDC_LIFE_METER` (`0x21`), `IDC_BLLT_ICON` (`0x32`) e `IDC_LASER_GAUGE` (`0x34`). A engine calcula todas as curvas nativas intactas e, logo após `oIDSystemMove` retornar (antes de `IDSystem::draw`), aplicamos o multiplicador linear `fadeAlpha` (`0.0..1.0`), só acionando `m_disp_off_2C` ao atingir `0.0`.
+- **Separação de Posse entre Jogo e Mod (`IDSystem::disp` / `IDSystem::clear`):** Puzzles e eventos roteirizados (como a combinação de luzes R/G/B na igreja do *Separate Ways*) chamam `IDSystem::disp(..., 0)` *uma única vez* no início do evento, e não a cada frame. Fazer hook em `IDSystem::disp` e `IDSystem::clear` mantém a máscara separada `g_gameDispOffMask` junto a `g_modHidingHud`, compondo a visibilidade via OR lógico (`modWantsHidden || gameWantsHidden`) e protegendo `inGameplay` / `ForceRestoreHudNow` para o mod nunca desfazer o comando único do jogo ao entrar em puzzles e cutscenes.
 
 ### 2. Engenharia Reversa no `bio4.exe` para Gatilhos Contextuais
-- **Pattern Scanner Dinâmico (AoB):** Todos os 17 ponteiros e rotinas (`pG`, `pPL`, `pAS`, `Cockpit`, `IDSystem`, `cEmMgr`, `KeyBtn`, `PadRead`, `IDSystem::move`, `gpD3DDevice`, etc.) são resolvidos em tempo de execução varrendo páginas coalescidas via `VirtualQuery` — imune a ASLR e ao **Patch 4GB / LAA**.
+- **Pattern Scanner Dinâmico (AoB):** Todos os 19 ponteiros e rotinas (`pG`, `pPL`, `pAS`, `Cockpit`, `IDSystem`, `cEmMgr`, `KeyBtn`, `PadRead`, `IDSystem::move`, `IDSystem::disp`, `IDSystem::clear`, `gpD3DDevice`, etc.) são resolvidos em tempo de execução varrendo páginas coalescidas via `VirtualQuery` — imune a ASLR e ao **Patch 4GB / LAA**.
 - **Detecção de Aggro (`cEmMgr`):** Percorre os slots ativos de inimigos (`beFlag & 0x601 == 0x01`, `hp > 0`, `statusFlag & 0x20`, `rno0` ativo) com regras específicas por arquétipo (`Ganados`/`Zealots`/`Soldados`, `Verdugo`/`Novistador`/`Regenerator`, `Colmillos` acordados com `rno1 != 3`, `Plagas`/`Aranhas`/`Armaduras`/`Chefes`), filtrando corvos, galinhas, vacas, peixes, morcegos, cobras, veículos e o Mercador (`emId == 0x18`, `emType == 6`).
 - **Perigo e Ícone Amarelo da Ashley (`LifeMeter::setLife`):** O disassembly do `bio4.exe` (`0x5a2a50..0x5a2b43` e `0x75d040..0x75d0da`) revelou que o jogo atualiza a cada frame a flag de visibilidade (`be_flag_0 & 0x08`) das unidades `IDC_LIFE_METER` (`0x21`) quando a parceira é a Ashley (`*(uint8_t*)(pAS + 0x100) == 0x03`, excluindo o Luis Sera):
   - `markNo_3 == 0x1C`: ícone vermelho de `DANGER` / carregada (`STA_TAKEAWAY`) → gatilho contínuo.
@@ -346,7 +348,7 @@ Nos protótipos iniciais (baseados em thread de *polling*), escrever `IDUnit::co
 
 ### Transparência de Construção (Orquestração Humana + Engenharia por IA)
 Este projeto foi construído com total transparência por meio de um fluxo **Orquestrado por Humano e Codificado por Agente de IA**:
-- **Orquestração, Direção de Produto, Requisitos e QA Real In-Game:** **Thiago Lopes** ([@ThiagoLopes589](https://github.com/ThiagoLopes589) • [YouTube (*Bobms-NwT)](https://www.youtube.com/@MyThiagogamer) • [Nexus Mods (BobmsNwT)](https://www.nexusmods.com/profile/BobmsNwT)) — idealizou o mod, definiu cada requisito de gameplay, proteção OLED e compatibilidade, encontrou bugs sutis testando diretamente no jogo (popping da esfera azul no fade, giro infinito do mouse, inversão de pausa entre `F1` do `re4_tweaks` e `F9`, ícone amarelo da Ashley na escada) e validou cada compilação na prática.
+- **Orquestração, Direção de Produto, Requisitos e QA Real In-Game:** **Thiago Lopes** ([@ThiagoLopes589](https://github.com/ThiagoLopes589) • [YouTube (*Bobms-NwT)](https://www.youtube.com/@MyThiagogamer) • [Nexus Mods (BobmsNwT)](https://www.nexusmods.com/profile/BobmsNwT)) — idealizou o mod, definiu cada requisito de gameplay, proteção OLED e compatibilidade, encontrou bugs sutis testando diretamente no jogo (popping da esfera azul no fade, giro infinito do mouse, inversão de pausa entre `F1` do `re4_tweaks` e `F9`, ícone amarelo da Ashley na escada, conflito do HUD preso na cutscene da igreja no Separate Ways) e validou cada compilação na prática.
 - **Implementação de Código, Engenharia Reversa e Documentação:** **Antigravity (Google Gemini)** — conduziu a análise de disassembly do `bio4.exe`, escreveu todo o código C++17 (`src/`, `proxy/`), realizou as compilações x86 PE32 e elaborou a documentação sob orquestração do Thiago.
 
 ### Bibliotecas Open-Source e Pesquisa Comunitária

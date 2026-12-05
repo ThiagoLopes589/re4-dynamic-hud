@@ -293,10 +293,11 @@ This section documents how **RE4 UHD — Dynamic HUD** works under the hood and 
 ```text
 bio4.exe MainLoop
   ├── LifeMeter::setLife()          -> Updates Ashley status icons (markNo 0x1A..0x1E visibility bits)
+  ├── [HOOK] IDSystem::disp()/clear()-> Tracks bio4.exe's own hide state (g_gameDispOffMask) so cutscenes/events stay hidden
   ├── [HOOK] Pre-IDSystem::move()   -> Restores native col_A_100 so RE4's Hermite alpha curves run untouched
   ├── [ORIG] IDSystem::move()       -> Engine computes native pulsing animations & parent/child opacity
   ├── [HOOK] StepDynamicHUD()       -> Evaluates inputs, cEmMgr aggro, Ashley icons & linear fade state machine
-  │                                    then scales col_A_100 post-move (or toggles m_disp_off at alpha == 0)
+  │                                    then scales col_A_100 post-move (SyncTargetDispOff ORs mod + game hide states)
   ├── IDSystem::draw()              -> Renders HUD cleanly with zero popping/flickering
   └── [HOOK] IDirect3DDevice9::EndScene()
         ├── Renders Dear ImGui F9 overlay (DPI-scaled 720p–5K DSR) when open
@@ -306,12 +307,13 @@ bio4.exe MainLoop
 <details open>
 <summary><b>Click to expand Technical Deep-Dive & Key Engineering Solutions</b></summary>
 
-### 1. Solving the Blue Ammo Orb Popping Bug (Synchronous Post-`IDSystem::move` Hook)
+### 1. Solving the Blue Ammo Orb Popping Bug & Preserving Cutscene Ownership (`IDSystem::move` / `disp` / `clear`)
 Early polling-thread prototypes modified `IDUnit::col_A_100` asynchronously, which fought RE4's internal Hermite alpha curve evaluator (`IDUnit::pAlphaCurve_13C`) and parent/child opacity hierarchy — causing the pulsing cyan/blue background behind the ammo counter to briefly "pop" back in opacity near the end of fade-outs.
-- **Solution:** We hook `IDSystem::move` synchronously via MinHook (`__fastcall`). Immediately before calling `oIDSystemMove`, we restore the saved pre-scale native `col_A_100` for every modified `IDC_LIFE_METER` (`0x21`), `IDC_BLLT_ICON` (`0x32`), and `IDC_LASER_GAUGE` (`0x34`) unit. RE4 evaluates all native pulsing curves cleanly, and right after `oIDSystemMove` returns — before `IDSystem::draw` — we apply our linear `fadeAlpha` multiplier (`0.0..1.0`) and only toggle `m_disp_off_2C` once opacity reaches `0.0`.
+- **Synchronous Fade Scaling (`IDSystem::move`):** We hook `IDSystem::move` synchronously via MinHook (`__fastcall`). Immediately before calling `oIDSystemMove`, we restore the saved pre-scale native `col_A_100` for every modified `IDC_LIFE_METER` (`0x21`), `IDC_BLLT_ICON` (`0x32`), and `IDC_LASER_GAUGE` (`0x34`) unit. RE4 evaluates all native pulsing curves cleanly, and right after `oIDSystemMove` returns — before `IDSystem::draw` — we apply our linear `fadeAlpha` multiplier (`0.0..1.0`) and only toggle `m_disp_off_2C` once opacity reaches `0.0`.
+- **Game vs. Mod Visibility Ownership (`IDSystem::disp` / `IDSystem::clear`):** Scripted puzzles and cutscenes (such as Separate Ways' Church RGB light puzzle) call `IDSystem::disp(..., 0)` *once* at event start rather than every frame. Hooking `IDSystem::disp` and `IDSystem::clear` maintains a separate `g_gameDispOffMask` bitmap alongside `g_modHidingHud`, computing final visibility via logical OR (`modWantsHidden || gameWantsHidden`) and guarding `inGameplay` / `ForceRestoreHudNow` so leaving gameplay into an event never forces the HUD back on screen.
 
 ### 2. Reverse-Engineering `bio4.exe` for Context-Aware Triggers
-- **Zero-Sleep Dynamic AoB Pattern Scanner:** All 17 engine pointers/functions (`pG`, `pPL`, `pAS`, `Cockpit`, `IDSystem`, `cEmMgr`, `KeyBtn`, `PadRead`, `IDSystem::move`, `gpD3DDevice`, etc.) are resolved dynamically via `VirtualQuery`-coalesced page scanning, surviving ASLR and **4GB Patch / LAA** rebases without hardcoded addresses.
+- **Zero-Sleep Dynamic AoB Pattern Scanner:** All 19 engine pointers/functions (`pG`, `pPL`, `pAS`, `Cockpit`, `IDSystem`, `cEmMgr`, `KeyBtn`, `PadRead`, `IDSystem::move`, `IDSystem::disp`, `IDSystem::clear`, `gpD3DDevice`, etc.) are resolved dynamically via `VirtualQuery`-coalesced page scanning, surviving ASLR and **4GB Patch / LAA** rebases without hardcoded addresses.
 - **RE4 Remake-Style Enemy Aggro (`cEmMgr`):** Iterates active enemy blocks (`beFlag & 0x601 == 0x01`, `hp > 0`, `statusFlag & 0x20`, `rno0` active) with per-archetype combat checks (`Ganados`/`Zealots`/`Soldiers`, `Verdugo`/`Novistador`/`Regenerator`, awakened `Colmillos` where `rno1 != 3`, `Plagas`/`Spiders`/`Armaduras`/`Bosses`), explicitly filtering out crows, chickens, cows, fish, bats, snakes, vehicles, and the Merchant (`emId == 0x18`, `emType == 6`).
 - **Ashley Danger & Yellow Blocked/Wait-to-Catch Icon (`LifeMeter::setLife`):** Disassembling `bio4.exe` (`0x5a2a50..0x5a2b43` & `0x75d040..0x75d0da`) revealed that RE4 refreshes `IDC_LIFE_METER` (`0x21`) unit visibility (`be_flag_0 & 0x08`) every frame for Ashley (`*(uint8_t*)(pAS + 0x100) == 0x03`, excluding Luis Sera):
   - `markNo_3 == 0x1C`: Red `DANGER` / carried-away icon (`STA_TAKEAWAY`) → sustained trigger.
@@ -346,7 +348,7 @@ Early polling-thread prototypes modified `IDUnit::col_A_100` asynchronously, whi
 
 ### How This Project Was Built (AI-Orchestrated Transparency)
 This mod was built through a transparent **Human-Orchestrated, AI-Engineered** workflow:
-- **Project Orchestrator, Product Direction, Requirements & In-Game QA:** **Thiago Lopes** ([@ThiagoLopes589](https://github.com/ThiagoLopes589) • [YouTube (*Bobms-NwT)](https://www.youtube.com/@MyThiagogamer) • [Nexus Mods (BobmsNwT)](https://www.nexusmods.com/profile/BobmsNwT)) — conceived the mod, defined every gameplay/OLED/compatibility requirement, discovered subtle real-world edge cases during playtesting (pulsing orb fade popping, DirectInput mouse spin, `re4_tweaks` `F1`/`F9` pause inversion, Ashley's yellow ladder-wait icon), and validated every build live in-game.
+- **Project Orchestrator, Product Direction, Requirements & In-Game QA:** **Thiago Lopes** ([@ThiagoLopes589](https://github.com/ThiagoLopes589) • [YouTube (*Bobms-NwT)](https://www.youtube.com/@MyThiagogamer) • [Nexus Mods (BobmsNwT)](https://www.nexusmods.com/profile/BobmsNwT)) — conceived the mod, defined every gameplay/OLED/compatibility requirement, discovered subtle real-world edge cases during playtesting (pulsing orb fade popping, DirectInput mouse spin, `re4_tweaks` `F1`/`F9` pause inversion, Ashley's yellow ladder-wait icon, Separate Ways church cutscene HUD-stuck conflict), and validated every build live in-game.
 - **Code Implementation, Reverse Engineering & Documentation:** **Antigravity (Google Gemini)** — performed `bio4.exe` disassembly analysis, authored the C++17 codebase (`src/`, `proxy/`), compiled and verified the x86 PE32 binaries, and produced the technical documentation under Thiago's direction.
 
 ### Open-Source Libraries & Community Research

@@ -68,6 +68,10 @@ struct IDSystem {
         return ((0x80000000u >> (classNo & 0x1Fu)) & m_set_flag_C[classNo >> 5]) != 0;
     }
 
+    bool getDispOff(uint8_t classNo) const {
+        return ((0x80000000u >> (classNo & 0x1Fu)) & m_disp_off_2C[classNo >> 5]) != 0;
+    }
+
     void setDispOff(uint8_t classNo, bool hide) {
         uint32_t mask = 0x80000000u >> (classNo & 0x1Fu);
         uint8_t idx = classNo >> 5;
@@ -485,16 +489,37 @@ static void ApplyPostMoveUnitFade(IDSystem* idSys, std::vector<FadedUnitState>& 
     }
 }
 
+// Tracks which target HUD classes bio4.exe itself has hidden via IDSystem::disp(..., 0)
+// so ForceRestoreHudNow / fade-in never re-show the HUD during cutscenes, puzzles, or events.
+static std::atomic<uint8_t> g_gameDispOffMask{0};
+static std::atomic<bool>    g_modHidingHud{false};
+
+static uint8_t GetTargetHudBit(uint8_t classNo) {
+    if (classNo == IDC_LIFE_METER)  return 0x01u;
+    if (classNo == IDC_BLLT_ICON)   return 0x02u;
+    if (classNo == IDC_LASER_GAUGE) return 0x04u;
+    return 0;
+}
+
+static void SyncTargetDispOff(IDSystem* idSys, bool modWantsHidden) {
+    g_modHidingHud.store(modWantsHidden, std::memory_order_release);
+    if (!IsValidRange(idSys, sizeof(IDSystem))) return;
+    const uint8_t gameMask = g_gameDispOffMask.load(std::memory_order_acquire);
+    idSys->setDispOff(IDC_LIFE_METER,  modWantsHidden || ((gameMask & 0x01u) != 0));
+    idSys->setDispOff(IDC_BLLT_ICON,   modWantsHidden || ((gameMask & 0x02u) != 0));
+    idSys->setDispOff(IDC_LASER_GAUGE, modWantsHidden || ((gameMask & 0x04u) != 0));
+}
+
 static void ForceRestoreHudNow(IDSystem* idSys,
                                std::vector<FadedUnitState>& faded,
                                float& fadeAlpha,
                                bool& currentlyHidden) {
     RestorePreMoveUnitAlphas(idSys, faded);
     faded.clear();
-    if (IsValidRange(idSys, sizeof(IDSystem))) {
-        idSys->setDispOff(IDC_LIFE_METER, false);
-        idSys->setDispOff(IDC_BLLT_ICON, false);
-        idSys->setDispOff(IDC_LASER_GAUGE, false);
+    if (currentlyHidden || g_modHidingHud.load(std::memory_order_acquire)) {
+        SyncTargetDispOff(idSys, false);
+    } else {
+        g_modHidingHud.store(false, std::memory_order_release);
     }
     fadeAlpha = 1.0f;
     currentlyHidden = false;
@@ -763,6 +788,7 @@ static void StepDynamicHUD() {
             if (IsValidRange(h.idSys, sizeof(IDSystem))) {
                 ForceRestoreHudNow(h.idSys, h.fadedUnits, h.fadeAlpha, h.currentlyHidden);
             } else {
+                g_modHidingHud.store(false, std::memory_order_release);
                 h.fadeAlpha = 1.0f;
                 h.currentlyHidden = false;
                 h.fadedUnits.clear();
@@ -845,10 +871,13 @@ static void StepDynamicHUD() {
     if (h.idSys->setCk(IDC_BINOCULAR))                     diag |= 0x10000;
     if (h.idSys->setCk(IDC_SCOPE))                         diag |= 0x20000;
     if ((sta0 & FlagsStatus0::STA_SCOPE_CAMERA) != 0)      diag |= 0x40000;
+    const uint8_t gameDispOffMask = g_gameDispOffMask.load(std::memory_order_acquire);
+    const bool gameHidHud = (gameDispOffMask & 0x01u) != 0;
     if (effectiveStop0 != 0)                               diag |= 0x80000;
+    if (gameHidHud)                                        diag |= 0x100000;
     if (diag != h.prevDiag) {
-        LogMsg("[DynamicHUD][diag] mask=0x%05X rno0=%u plRno0=%u bino=%u room=%04X stop=%08X sys=%08X sta=%08X %08X %08X %08X",
-               diag, rno0, plRno0, binoRno, curRoomId, effectiveStop0, sys0, sta0, sta1, sta2, sta3);
+        LogMsg("[DynamicHUD][diag] mask=0x%06X gdo=%u rno0=%u plRno0=%u bino=%u room=%04X stop=%08X sys=%08X sta=%08X %08X %08X %08X",
+               diag, static_cast<unsigned>(gameDispOffMask), rno0, plRno0, binoRno, curRoomId, effectiveStop0, sys0, sta0, sta1, sta2, sta3);
         h.prevDiag = diag;
     }
 
@@ -856,6 +885,7 @@ static void StepDynamicHUD() {
         pPLValid &&
         (effectiveStop0 == 0) &&
         h.idSys->setCk(IDC_LIFE_METER) &&
+        !gameHidHud &&
         (leonHp > 0) &&
         !roomChanged;
 
@@ -1071,9 +1101,7 @@ static void StepDynamicHUD() {
             h.fadeAlpha = 0.0f;
             ApplyPostMoveUnitFade(h.idSys, h.fadedUnits, 0.0f);
             if (!h.currentlyHidden) {
-                h.idSys->setDispOff(IDC_LIFE_METER, true);
-                h.idSys->setDispOff(IDC_BLLT_ICON, true);
-                h.idSys->setDispOff(IDC_LASER_GAUGE, true);
+                SyncTargetDispOff(h.idSys, true);
                 h.currentlyHidden = true;
                 LogMsg("[DynamicHUD] HUD HIDDEN");
             }
@@ -1092,22 +1120,64 @@ static void StepDynamicHUD() {
             h.fadeAlpha = 1.0f;
             RestorePreMoveUnitAlphas(h.idSys, h.fadedUnits);
             if (h.currentlyHidden) {
-                h.idSys->setDispOff(IDC_LIFE_METER, false);
-                h.idSys->setDispOff(IDC_BLLT_ICON, false);
-                h.idSys->setDispOff(IDC_LASER_GAUGE, false);
+                SyncTargetDispOff(h.idSys, false);
                 h.currentlyHidden = false;
                 LogMsg("[DynamicHUD] HUD FADE IN");
             }
         } else {
             ApplyPostMoveUnitFade(h.idSys, h.fadedUnits, h.fadeAlpha);
             if (h.currentlyHidden) {
-                h.idSys->setDispOff(IDC_LIFE_METER, false);
-                h.idSys->setDispOff(IDC_BLLT_ICON, false);
-                h.idSys->setDispOff(IDC_LASER_GAUGE, false);
+                SyncTargetDispOff(h.idSys, false);
                 h.currentlyHidden = false;
                 LogMsg("[DynamicHUD] HUD FADE IN");
             }
         }
+    }
+}
+
+using IDSystemDispFn  = void(__thiscall*)(IDSystem*, uint32_t, uint32_t);
+using IDSystemClearFn = void(__thiscall*)(IDSystem*);
+
+static IDSystemDispFn  oIDSystemDisp  = nullptr;
+static IDSystemClearFn oIDSystemClear = nullptr;
+
+static void __fastcall hkIDSystemDisp(IDSystem* thisPtr, void* /*edx*/, uint32_t classNoRaw, uint32_t showRaw) {
+    const uint8_t classNo = static_cast<uint8_t>(classNoRaw & 0xFFu);
+    const uint8_t show    = static_cast<uint8_t>(showRaw & 0xFFu);
+    const uint8_t bit     = GetTargetHudBit(classNo);
+
+    if (!g_shuttingDown.load(std::memory_order_acquire) &&
+        thisPtr != nullptr &&
+        thisPtr == g_hud.idSys &&
+        bit != 0) {
+        if (show == 0) {
+            g_gameDispOffMask.fetch_or(bit, std::memory_order_acq_rel);
+        } else if (show == 1) {
+            g_gameDispOffMask.fetch_and(static_cast<uint8_t>(~bit), std::memory_order_acq_rel);
+        }
+    }
+
+    if (oIDSystemDisp) {
+        oIDSystemDisp(thisPtr, classNoRaw, showRaw);
+    }
+
+    if (!g_shuttingDown.load(std::memory_order_acquire) &&
+        thisPtr != nullptr &&
+        thisPtr == g_hud.idSys &&
+        bit != 0 &&
+        g_modHidingHud.load(std::memory_order_acquire)) {
+        thisPtr->setDispOff(classNo, true);
+    }
+}
+
+static void __fastcall hkIDSystemClear(IDSystem* thisPtr, void* /*edx*/) {
+    if (!g_shuttingDown.load(std::memory_order_acquire) &&
+        thisPtr != nullptr &&
+        thisPtr == g_hud.idSys) {
+        g_gameDispOffMask.store(0, std::memory_order_release);
+    }
+    if (oIDSystemClear) {
+        oIDSystemClear(thisPtr);
     }
 }
 
@@ -1160,6 +1230,51 @@ static bool InstallIdSysMoveHook(uintptr_t patIdSysMove) {
     g_idSysMoveHookActive.store(true, std::memory_order_release);
     LogMsg("[DynamicHUD] Synchronous MainLoop hook active (IDSystem::move=%p)", target);
     return true;
+}
+
+static void InstallIdSysDispHooks(IDSystem* idSys, uintptr_t patIdSysDisp, uintptr_t patIdSysClear) {
+    uint8_t initialMask = 0;
+    if (IsValidRange(idSys, sizeof(IDSystem))) {
+        if (idSys->getDispOff(IDC_LIFE_METER))  initialMask |= 0x01u;
+        if (idSys->getDispOff(IDC_BLLT_ICON))   initialMask |= 0x02u;
+        if (idSys->getDispOff(IDC_LASER_GAUGE)) initialMask |= 0x04u;
+    }
+    g_gameDispOffMask.store(initialMask, std::memory_order_release);
+
+    if (!patIdSysDisp && !patIdSysClear) {
+        LogMsg("[DynamicHUD] WARNING: IDSystem::disp/clear AoB not found; game hide-state tracking disabled");
+        return;
+    }
+
+    MH_STATUS mhInit = MH_Initialize();
+    if (mhInit != MH_OK && mhInit != MH_ERROR_ALREADY_INITIALIZED) {
+        LogMsg("[DynamicHUD] WARNING: MH_Initialize for IDSystem::disp/clear failed (%d)", static_cast<int>(mhInit));
+        return;
+    }
+
+    if (patIdSysDisp) {
+        void* target = reinterpret_cast<void*>(patIdSysDisp);
+        MH_STATUS cs = MH_CreateHook(target, reinterpret_cast<void*>(&hkIDSystemDisp), reinterpret_cast<void**>(&oIDSystemDisp));
+        if (cs == MH_OK && MH_EnableHook(target) == MH_OK) {
+            LogMsg("[DynamicHUD] IDSystem::disp hook active (%p, initialMask=0x%X)", target, static_cast<unsigned>(initialMask));
+        } else {
+            LogMsg("[DynamicHUD] WARNING: Failed to hook IDSystem::disp (%p, create=%d)", target, static_cast<int>(cs));
+        }
+    } else {
+        LogMsg("[DynamicHUD] WARNING: IDSystem::disp AoB not found");
+    }
+
+    if (patIdSysClear) {
+        void* target = reinterpret_cast<void*>(patIdSysClear);
+        MH_STATUS cs = MH_CreateHook(target, reinterpret_cast<void*>(&hkIDSystemClear), reinterpret_cast<void**>(&oIDSystemClear));
+        if (cs == MH_OK && MH_EnableHook(target) == MH_OK) {
+            LogMsg("[DynamicHUD] IDSystem::clear hook active (%p)", target);
+        } else {
+            LogMsg("[DynamicHUD] WARNING: Failed to hook IDSystem::clear (%p, create=%d)", target, static_cast<int>(cs));
+        }
+    } else {
+        LogMsg("[DynamicHUD] WARNING: IDSystem::clear AoB not found");
+    }
 }
 
 // ============================================================================
@@ -1238,7 +1353,9 @@ static DWORD WINAPI ModThread(LPVOID lpParam) {
 
     uintptr_t patPadRead   = FindPattern("55 8B EC 81 EC 7C 05 00 00 A1 ? ? ? ? 33 C5");
 
-    uintptr_t patIdSysMove = FindPattern("55 8B EC 83 EC 18 A1 ? ? ? ? 33 C5 89 45 FC A1 ? ? ? ? F6 80 70 01 00 00 40 57 8B F9");
+    uintptr_t patIdSysMove  = FindPattern("55 8B EC 83 EC 18 A1 ? ? ? ? 33 C5 89 45 FC A1 ? ? ? ? F6 80 70 01 00 00 40 57 8B F9");
+    uintptr_t patIdSysDisp  = FindPattern("55 8B EC 0F B6 45 0C 83 E8 00 74 24 48 75 3C 0F B6 45 08 8B D0 C1 EA 05 8D 54 91 2C");
+    uintptr_t patIdSysClear = FindPattern("53 56 8B F1 33 DB 89 5E 04 39 1E 7E 29 57 33 FF");
 
     int d3dSource = 0;
     void* gpD3DDevice = ResolveD3DDevicePtr(d3dSource);
@@ -1292,6 +1409,7 @@ static DWORD WINAPI ModThread(LPVOID lpParam) {
     bindings.initialSettings    = initSettings;
 
     Overlay::Init(baseDir + "DynamicHUD.ini", cfg.toggleVk, bindings);
+    InstallIdSysDispHooks(idSys, patIdSysDisp, patIdSysClear);
     InstallIdSysMoveHook(patIdSysMove);
 
     ULONGLONG lastHookPollTick = 0;
